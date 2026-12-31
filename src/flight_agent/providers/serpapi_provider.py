@@ -51,7 +51,18 @@ class SerpApiFlightsProvider(FlightProvider):
 
         with httpx.Client(timeout=self.settings.http_timeout_seconds) as client:
             resp = client.get(self.endpoint, params=params)
-            resp.raise_for_status()
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                # Never include the request URL (which contains api_key) in error messages or DB notes
+                err_msg = ""
+                try:
+                    err_msg = str(resp.json().get("error") or "")
+                except Exception:
+                    err_msg = resp.text[:120]
+                raise RuntimeError(
+                    f"SerpApi HTTP {exc.response.status_code}: {err_msg or 'request failed'}"
+                ) from None
             payload = resp.json()
 
         raw_groups = list(payload.get("best_flights") or []) + list(payload.get("other_flights") or [])

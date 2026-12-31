@@ -10,16 +10,21 @@
     "selected_trip": null
   },
   "metadata": {
-    "total_offers": 16068,
+    "total_offers": 16112,
     "days_tracked": 43,
     "first_booking_date": "2026-11-19",
     "last_booking_date": "2026-12-31",
-    "live_offers": 0,
+    "live_offers": 44,
     "synthetic_offers": 16068,
     "airlines": [
+      "American",
       "American Airlines",
+      "Delta",
       "Delta Air Lines",
+      "Frontier",
       "Frontier Airlines",
+      "Southwest",
+      "United",
       "United Airlines"
     ],
     "upcoming_trips": [
@@ -213,7 +218,7 @@
     "best_advance_window": "22-35d",
     "best_advance_window_avg": 190.3,
     "best_trip_combo": "Thu-Sun",
-    "best_trip_combo_avg": 209.49,
+    "best_trip_combo_avg": 209.78,
     "best_current_deal": {
       "outbound_date": "2027-01-28",
       "return_date": "2027-01-31",
@@ -235,7 +240,7 @@
       "rationale": "At $107, this is in the bottom 7% of observed fares ($22 below avg $129).",
       "optimization_score": 100.0
     },
-    "summary": "Book on Sundays (avg best fare $152, saving ~$28 vs Fridays); target 22-35d before departure (avg $190); prefer Thu-Sun trips (avg $209)."
+    "summary": "Book on Sundays (avg best fare $152, saving ~$28 vs Fridays); target 22-35d before departure (avg $190); prefer Thu-Sun trips (avg $210)."
   },
   "by_booking_day": [
     {
@@ -272,11 +277,11 @@
       "day_index": 3,
       "day_name": "Thursday",
       "short_name": "Thu",
-      "avg_price": 233.07,
+      "avg_price": 234.86,
       "best_fare_avg": 173.19,
-      "median_price": 229.5,
+      "median_price": 230.0,
       "min_price": 107.0,
-      "sample_count": 976
+      "sample_count": 980
     },
     {
       "day_index": 4,
@@ -313,32 +318,32 @@
     {
       "time_bucket": "Morning (5am-12pm)",
       "is_evening": false,
-      "nonstop_avg": 251.53,
+      "nonstop_avg": 252.54,
       "nonstop_min": 148.0,
-      "connecting_avg": 222.07,
+      "connecting_avg": 223.76,
       "connecting_min": 117.0,
-      "overall_avg": 236.8,
-      "sample_count": 3296
+      "overall_avg": 238.11,
+      "sample_count": 3314
     },
     {
       "time_bucket": "Afternoon (12pm-5pm)",
       "is_evening": false,
-      "nonstop_avg": 267.0,
+      "nonstop_avg": 268.95,
       "nonstop_min": 160.0,
-      "connecting_avg": 228.43,
+      "connecting_avg": 230.05,
       "connecting_min": 135.0,
-      "overall_avg": 247.71,
-      "sample_count": 3296
+      "overall_avg": 249.47,
+      "sample_count": 3318
     },
     {
       "time_bucket": "Evening (5pm-9pm)",
       "is_evening": true,
-      "nonstop_avg": 219.47,
+      "nonstop_avg": 219.76,
       "nonstop_min": 98.0,
       "connecting_avg": 236.65,
       "connecting_min": 130.0,
-      "overall_avg": 225.45,
-      "sample_count": 9476
+      "overall_avg": 225.63,
+      "sample_count": 9480
     },
     {
       "time_bucket": "Late Evening (9pm-5am)",
@@ -353,13 +358,22 @@
   ],
   "by_departure_hour": [
     {
+      "hour": 5,
+      "label": "05:00",
+      "is_evening": false,
+      "nonstop_avg": 671.0,
+      "nonstop_min": 655.0,
+      "connecting_avg": null,
+      "sample_count": 4
+    },
+    {
       "hour": 7,
       "label": "07:00",
       "is_evening": false,
       "nonstop_avg": 251.53,
       "nonstop_min": 148.0,
-      "connecting_avg": null,
-      "sample_count": 1648
+      "connecting_avg": 317.0,
+      "sample_count": 1652
     },
     {
       "hour": 8,
@@ -367,8 +381,35 @@
       "is_evening": false,
       "nonstop_avg": null,
       "nonstop_min": null,
-      "connecting_avg": 222.07,
-      "sample_count": 1648
+      "connecting_avg": 223.17,
+      "sample_count": 1652
+    },
+    {
+      "hour": 9,
+      "label": "09:00",
+      "is_evening": false,
+      "nonstop_avg": null,
+      "nonstop_min": null,
+      "connecting_avg": 317.0,
+      "sample_count": 4
+    },
+    {
+      "hour": 11,
+      "label": "11:00",
+      "is_evening": false,
+      "nonstop_avg": null,
+      "nonstop_min": null,
+      "connecting_avg": 340.0,
+      "sample_count": 2
+    },
+    {
+      "hour": 12,
+      "label": "12:00",
+      "is_evening": false,
+      "nonstop_avg": 671.0,
+      "nonstop_min": 655.0,
+      "connecting_avg": 317.0,
+      "sample_count": 8
     },
     {
       "hour": 13,
@@ -376,8 +417,8 @@
       "is_evening": false,
       "nonstop_avg": 267.0,
       "nonstop_min": 160.0,
-      "connecting_avg": null,
-      "sample_count": 1648
+      "connecting_avg": 334.0,
+      "sample_count": 1650
     },
     {
       "hour": 14,
@@ -385,17 +426,35 @@
       "is_evening": false,
       "nonstop_avg": null,
       "nonstop_min": null,
-      "connecting_avg": 228.43,
-      "sample_count": 1648
+      "connecting_avg": 228.69,
+      "sample_count": 1649
+    },
+    {
+      "hour": 15,
+      "label": "15:00",
+      "is_evening": false,
+      "nonstop_avg": 671.0,
+      "nonstop_min": 655.0,
+      "connecting_avg": null,
+      "sample_count": 4
+    },
+    {
+      "hour": 16,
+      "label": "16:00",
+      "is_evening": false,
+      "nonstop_avg": null,
+      "nonstop_min": null,
+      "connecting_avg": 470.43,
+      "sample_count": 7
     },
     {
       "hour": 17,
       "label": "17:00",
       "is_evening": true,
-      "nonstop_avg": 273.56,
+      "nonstop_avg": 274.52,
       "nonstop_min": 150.0,
       "connecting_avg": 235.55,
-      "sample_count": 3296
+      "sample_count": 3300
     },
     {
       "hour": 18,
@@ -428,35 +487,35 @@
   "by_trip_combo": [
     {
       "trip_combo": "Thu-Sun",
-      "avg_price": 209.49,
+      "avg_price": 209.78,
       "min_price": 98.0,
       "median_price": 204.0,
       "best_airline": "Frontier Airlines",
-      "sample_count": 1648
+      "sample_count": 1649
     },
     {
       "trip_combo": "Thu-Mon",
-      "avg_price": 216.31,
+      "avg_price": 216.67,
       "min_price": 100.0,
       "median_price": 214.0,
       "best_airline": "Frontier Airlines",
-      "sample_count": 1236
+      "sample_count": 1237
     },
     {
       "trip_combo": "Fri-Sun",
-      "avg_price": 232.13,
+      "avg_price": 232.41,
       "min_price": 98.0,
       "median_price": 227.0,
       "best_airline": "Frontier Airlines",
-      "sample_count": 1648
+      "sample_count": 1649
     },
     {
       "trip_combo": "Fri-Mon",
-      "avg_price": 219.16,
+      "avg_price": 219.43,
       "min_price": 101.0,
       "median_price": 215.0,
       "best_airline": "Frontier Airlines",
-      "sample_count": 1648
+      "sample_count": 1649
     }
   ],
   "price_over_time": [
@@ -843,9 +902,9 @@
       "booking_day": "Thu",
       "min_price": 107.0,
       "best_trip_avg": 185.62,
-      "avg_price": 247.56,
-      "max_price": 549.0,
-      "sample_count": 128
+      "avg_price": 260.39,
+      "max_price": 687.0,
+      "sample_count": 132
     }
   ],
   "by_advance_window": [
@@ -853,17 +912,17 @@
       "window": "0-7d",
       "min_days": 0,
       "max_days": 7,
-      "avg_price": 323.46,
+      "avg_price": 326.63,
       "min_price": 146.0,
-      "sample_count": 217
+      "sample_count": 219
     },
     {
       "window": "8-14d",
       "min_days": 8,
       "max_days": 14,
-      "avg_price": 270.01,
+      "avg_price": 272.49,
       "min_price": 128.0,
-      "sample_count": 322
+      "sample_count": 324
     },
     {
       "window": "15-21d",
