@@ -39,13 +39,21 @@ def test_api_endpoints_and_dashboard_html(tmp_path: Path) -> None:
     names = {p["name"] for p in providers.json()["providers"]}
     assert names == {"serpapi", "amadeus", "fast_flights", "demo"}
 
-    # Analytics & filters
-    analytics = client.get("/api/analytics?nonstop_only=true&evening_only=true&trip_combo=Thu-Mon")
+    # Analytics & filters (explicitly request synthetic for seeded test DB)
+    analytics = client.get(
+        "/api/analytics?nonstop_only=true&evening_only=true&trip_combo=Thu-Mon&include_synthetic=true"
+    )
     assert analytics.status_code == 200
     payload = analytics.json()
     assert payload["filters"]["trip_combo"] == "Thu-Mon"
     assert len(payload["by_booking_day"]) == 7
     assert len(payload["price_over_time"]) >= 14
+
+    # Default analytics call excludes synthetic data
+    live_only = client.get("/api/analytics")
+    assert live_only.status_code == 200
+    assert live_only.json()["filters"]["include_synthetic"] is False
+    assert live_only.json()["upcoming_recommendations"] == []
 
     # On-demand collection endpoint
     collect = client.post("/api/collect", json={"provider": "demo", "weeks_ahead": 2})

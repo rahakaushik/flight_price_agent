@@ -13,7 +13,6 @@ const els = {
   filterTrip: document.getElementById("filter-trip"),
   filterNonstop: document.getElementById("filter-nonstop"),
   filterEvening: document.getElementById("filter-evening"),
-  filterSynthetic: document.getElementById("filter-synthetic"),
   clearTripBtn: document.getElementById("clear-trip-btn"),
   collectBtn: document.getElementById("collect-btn"),
   themeToggle: document.getElementById("theme-toggle"),
@@ -30,6 +29,7 @@ const els = {
   kpiTopDeal: document.getElementById("kpi-top-deal"),
   kpiTopDealDetail: document.getElementById("kpi-top-deal-detail"),
   trendSubtitle: document.getElementById("trend-subtitle"),
+  flightTimeSubtitle: document.getElementById("flight-time-subtitle"),
   upcomingTbody: document.getElementById("upcoming-tbody"),
   upcomingCount: document.getElementById("upcoming-count"),
   providerList: document.getElementById("provider-list"),
@@ -134,7 +134,7 @@ async function loadAnalytics() {
     airline: els.filterAirline.value,
     nonstop_only: String(els.filterNonstop.checked),
     evening_only: String(els.filterEvening.checked),
-    include_synthetic: String(els.filterSynthetic.checked),
+    include_synthetic: "false",
   });
   if (state.selectedTrip) {
     params.set("selected_trip", state.selectedTrip);
@@ -199,30 +199,33 @@ function renderHeaderAndKPIs(data) {
   const meta = data.metadata || {};
   const h = data.headline || {};
 
-  if (meta.live_offers > 0 && meta.synthetic_offers > 0) {
-    els.dataSourceBadge.textContent = `Live (${meta.live_offers}) + Demo (${meta.synthetic_offers})`;
-  } else if (meta.live_offers > 0) {
-    els.dataSourceBadge.textContent = `Live Data (${meta.live_offers} offers)`;
-  } else if (meta.synthetic_offers > 0) {
-    els.dataSourceBadge.textContent = `Demo Dataset (${meta.days_tracked} days)`;
+  if (meta.live_offers > 0) {
+    const histTag = meta.history_days > 0 ? ` • ${meta.history_days}d Google RT history` : "";
+    els.dataSourceBadge.textContent = `Live Round-Trip (${meta.live_offers} offers${histTag})`;
   } else {
-    els.dataSourceBadge.textContent = "No Data Yet";
+    els.dataSourceBadge.textContent = "No Live Data Yet";
   }
 
-  els.trackingMeta.textContent = meta.days_tracked
-    ? `${meta.days_tracked} days tracked (${meta.first_booking_date} to ${meta.last_booking_date})`
-    : "No snapshots yet";
+  if (meta.history_days > 0 && meta.first_history_date && meta.last_history_date) {
+    els.trackingMeta.textContent = `Real 60d lookback: ${meta.first_history_date} to ${meta.last_history_date} (${meta.days_tracked} daily scan${meta.days_tracked === 1 ? "" : "s"})`;
+  } else if (meta.days_tracked) {
+    els.trackingMeta.textContent = `${meta.days_tracked} day${meta.days_tracked === 1 ? "" : "s"} tracked (${meta.first_booking_date} to ${meta.last_booking_date})`;
+  } else {
+    els.trackingMeta.textContent = "No live snapshots yet";
+  }
 
-  els.headlineSummary.textContent = h.summary || "Run a scan to begin collecting flight data.";
+  els.headlineSummary.textContent = h.summary || "Run a live scan to begin collecting flight data.";
 
+  const daySrcLabel = h.best_booking_day_source === "google_60d_history" ? " (60d Google RT history)" : "";
   els.kpiBestDay.textContent = h.best_booking_day || "—";
   els.kpiBestDayDetail.textContent = h.best_booking_day_avg
-    ? `Avg best fare ${fmtUSD(h.best_booking_day_avg)} (save ~${fmtUSD(h.booking_day_savings_usd)} vs ${h.worst_booking_day})`
+    ? `Avg RT ${fmtUSD(h.best_booking_day_avg)}${daySrcLabel} — save ~${fmtUSD(h.booking_day_savings_usd)} vs ${h.worst_booking_day}`
     : "Collect multi-day data";
 
+  const winSrcLabel = h.best_advance_window_source === "google_60d_history" ? " (60d Google RT)" : "";
   els.kpiBestWindow.textContent = h.best_advance_window || "—";
   els.kpiBestWindowDetail.textContent = h.best_advance_window_avg
-    ? `Avg fare ${fmtUSD(h.best_advance_window_avg)} before departure`
+    ? `Avg RT fare ${fmtUSD(h.best_advance_window_avg)}${winSrcLabel}`
     : "Need varied lead times";
 
   els.kpiBestCombo.textContent = h.best_trip_combo || "—";
@@ -232,7 +235,7 @@ function renderHeaderAndKPIs(data) {
 
   const deal = h.best_current_deal;
   if (deal) {
-    els.kpiTopDeal.textContent = `${fmtUSD(deal.current_best_price)} (${deal.trip_combo})`;
+    els.kpiTopDeal.textContent = `${fmtUSD(deal.current_best_price)} RT (${deal.trip_combo})`;
     els.kpiTopDealDetail.textContent = `${deal.current_best_airline} • ${deal.outbound_date} @ ${deal.current_best_departure_time} • ${deal.action}`;
   } else {
     els.kpiTopDeal.textContent = "—";
@@ -241,10 +244,10 @@ function renderHeaderAndKPIs(data) {
 
   if (state.selectedTrip) {
     const [o, r] = state.selectedTrip.split("|");
-    els.trendSubtitle.textContent = `Price history for weekend trip ${o} -> ${r}`;
+    els.trendSubtitle.textContent = `Real round-trip price history for weekend ${o} -> ${r}`;
     els.clearTripBtn.classList.remove("hidden");
   } else {
-    els.trendSubtitle.textContent = "Daily lowest & average fare across all upcoming tracked weekends";
+    els.trendSubtitle.textContent = "Real 60-day Google Flights round-trip lookback + daily filtered snapshots";
     els.clearTripBtn.classList.add("hidden");
   }
 }
@@ -282,41 +285,54 @@ function commonScaleOptions(colors) {
 function renderPriceOverTimeChart(series, colors) {
   destroyChart("trend");
   const ctx = document.getElementById("chart-price-trend");
+  const hasGoogleHist = series.some((d) => d.google_60d_avg !== null && d.google_60d_avg !== undefined);
+  const datasets = [];
+
+  if (hasGoogleHist) {
+    datasets.push({
+      label: "Google 60d RT Lowest (Avg Across Trips)",
+      data: series.map((d) => d.google_60d_avg),
+      borderColor: colors.green,
+      backgroundColor: colors.greenFill,
+      fill: true,
+      tension: 0.25,
+      borderWidth: 2.4,
+      pointRadius: 2.5,
+      spanGaps: true,
+    });
+  }
+
+  datasets.push({
+    label: "Filtered Daily Best (RT)",
+    data: series.map((d) => d.min_price),
+    borderColor: colors.brand,
+    backgroundColor: hasGoogleHist ? "transparent" : colors.brandFill,
+    fill: !hasGoogleHist,
+    tension: 0.25,
+    borderWidth: 2.4,
+    pointRadius: 4.5,
+    spanGaps: true,
+  });
+
+  if (!state.selectedTrip) {
+    datasets.push({
+      label: "Filtered Daily Avg (RT)",
+      data: series.map((d) => d.avg_price),
+      borderColor: colors.amber,
+      borderDash: [5, 4],
+      backgroundColor: "transparent",
+      tension: 0.25,
+      borderWidth: 1.8,
+      pointRadius: 3,
+      spanGaps: true,
+    });
+  }
+
   state.charts.trend = new Chart(ctx, {
     type: "line",
     data: {
       labels: series.map((d) => `${d.booking_date} (${d.booking_day})`),
-      datasets: [
-        {
-          label: "Best Fare (Min)",
-          data: series.map((d) => d.min_price),
-          borderColor: colors.green,
-          backgroundColor: colors.greenFill,
-          fill: true,
-          tension: 0.25,
-          borderWidth: 2.5,
-          pointRadius: 3,
-        },
-        {
-          label: "Avg Best per Trip",
-          data: series.map((d) => d.best_trip_avg),
-          borderColor: colors.brand,
-          backgroundColor: "transparent",
-          tension: 0.25,
-          borderWidth: 2,
-          pointRadius: 2.5,
-        },
-        {
-          label: "Overall Avg",
-          data: series.map((d) => d.avg_price),
-          borderColor: colors.amber,
-          borderDash: [5, 4],
-          backgroundColor: "transparent",
-          tension: 0.25,
-          borderWidth: 1.8,
-          pointRadius: 0,
-        },
-      ],
+      datasets,
     },
     options: {
       responsive: true,
@@ -337,36 +353,47 @@ function renderPriceOverTimeChart(series, colors) {
 
 function renderBookingDayChart(days, colors) {
   destroyChart("bookingDay");
-  const valid = days.filter((d) => d.best_fare_avg !== null);
-  const minVal = valid.length ? Math.min(...valid.map((d) => d.best_fare_avg)) : null;
-  const maxVal = valid.length ? Math.max(...valid.map((d) => d.best_fare_avg)) : null;
+  const hasGoogleHist = days.some((d) => d.google_60d_avg !== null && d.google_60d_avg !== undefined);
+  const validDaily = days.filter((d) => d.best_fare_avg !== null);
+  const useHistAsPrimary = hasGoogleHist && validDaily.length < 5;
+
+  const primaryKey = useHistAsPrimary ? "google_60d_avg" : "best_fare_avg";
+  const validPrimary = days.filter((d) => d[primaryKey] !== null);
+  const minVal = validPrimary.length ? Math.min(...validPrimary.map((d) => d[primaryKey])) : null;
+  const maxVal = validPrimary.length ? Math.max(...validPrimary.map((d) => d[primaryKey])) : null;
 
   const barColors = days.map((d) => {
-    if (d.best_fare_avg === null) return colors.slate;
-    if (d.best_fare_avg === minVal) return colors.green;
-    if (d.best_fare_avg === maxVal) return colors.red;
+    const v = d[primaryKey];
+    if (v === null || v === undefined) return colors.slate;
+    if (v === minVal) return colors.green;
+    if (v === maxVal) return colors.red;
     return colors.brand;
   });
+
+  const datasets = [];
+  if (hasGoogleHist) {
+    datasets.push({
+      label: "60d Google Flights RT Avg",
+      data: days.map((d) => d.google_60d_avg),
+      backgroundColor: useHistAsPrimary ? barColors : colors.green,
+      borderRadius: 6,
+    });
+  }
+  if (validDaily.length > 0) {
+    datasets.push({
+      label: "Filtered Daily Best (RT)",
+      data: days.map((d) => d.best_fare_avg),
+      backgroundColor: useHistAsPrimary ? colors.purple : barColors,
+      borderRadius: 6,
+    });
+  }
 
   const ctx = document.getElementById("chart-booking-day");
   state.charts.bookingDay = new Chart(ctx, {
     type: "bar",
     data: {
       labels: days.map((d) => d.short_name),
-      datasets: [
-        {
-          label: "Avg Best Fare",
-          data: days.map((d) => d.best_fare_avg),
-          backgroundColor: barColors,
-          borderRadius: 6,
-        },
-        {
-          label: "All Offers Avg",
-          data: days.map((d) => d.avg_price),
-          backgroundColor: colors.slate,
-          borderRadius: 6,
-        },
-      ],
+      datasets,
     },
     options: {
       responsive: true,
@@ -470,30 +497,49 @@ function renderFlightTimeChart(data, colors) {
 function renderAdvanceWindowChart(windows, colors) {
   destroyChart("advance");
   const ctx = document.getElementById("chart-advance-window");
+  const hasGoogleHist = windows.some((w) => w.google_60d_avg !== null && w.google_60d_avg !== undefined);
+  const datasets = [];
+
+  if (hasGoogleHist) {
+    datasets.push({
+      label: "60d Google RT Avg",
+      data: windows.map((w) => w.google_60d_avg),
+      borderColor: colors.purple,
+      backgroundColor: colors.brandFill,
+      fill: true,
+      tension: 0.3,
+      borderWidth: 2.5,
+      spanGaps: true,
+    });
+    datasets.push({
+      label: "60d Google RT Min",
+      data: windows.map((w) => w.google_60d_min),
+      borderColor: colors.green,
+      backgroundColor: "transparent",
+      borderDash: [4, 4],
+      tension: 0.3,
+      borderWidth: 2,
+      spanGaps: true,
+    });
+  }
+
+  datasets.push({
+    label: "Filtered Daily Avg (RT)",
+    data: windows.map((w) => w.avg_price),
+    borderColor: colors.brand,
+    backgroundColor: hasGoogleHist ? "transparent" : colors.brandFill,
+    fill: !hasGoogleHist,
+    tension: 0.3,
+    borderWidth: 2.2,
+    pointRadius: 4.5,
+    spanGaps: true,
+  });
+
   state.charts.advance = new Chart(ctx, {
     type: "line",
     data: {
       labels: windows.map((w) => w.window),
-      datasets: [
-        {
-          label: "Avg Fare",
-          data: windows.map((w) => w.avg_price),
-          borderColor: colors.purple,
-          backgroundColor: colors.brandFill,
-          fill: true,
-          tension: 0.3,
-          borderWidth: 2.5,
-        },
-        {
-          label: "Min Fare Observed",
-          data: windows.map((w) => w.min_price),
-          borderColor: colors.green,
-          backgroundColor: "transparent",
-          borderDash: [4, 4],
-          tension: 0.3,
-          borderWidth: 2,
-        },
-      ],
+      datasets,
     },
     options: {
       responsive: true,
@@ -514,24 +560,34 @@ function renderAdvanceWindowChart(windows, colors) {
 function renderTripComboChart(combos, colors) {
   destroyChart("combo");
   const ctx = document.getElementById("chart-trip-combo");
+  const hasGoogleHist = combos.some((c) => c.google_60d_avg !== null && c.google_60d_avg !== undefined);
+  const datasets = [
+    {
+      label: "Filtered Avg (RT)",
+      data: combos.map((c) => c.avg_price),
+      backgroundColor: colors.brand,
+      borderRadius: 6,
+    },
+    {
+      label: "Filtered Lowest (RT)",
+      data: combos.map((c) => c.min_price),
+      backgroundColor: colors.green,
+      borderRadius: 6,
+    },
+  ];
+  if (hasGoogleHist) {
+    datasets.push({
+      label: "60d Google RT Avg",
+      data: combos.map((c) => c.google_60d_avg),
+      backgroundColor: colors.purple,
+      borderRadius: 6,
+    });
+  }
   state.charts.combo = new Chart(ctx, {
     type: "bar",
     data: {
       labels: combos.map((c) => c.trip_combo),
-      datasets: [
-        {
-          label: "Avg Fare",
-          data: combos.map((c) => c.avg_price),
-          backgroundColor: colors.brand,
-          borderRadius: 6,
-        },
-        {
-          label: "Lowest Observed",
-          data: combos.map((c) => c.min_price),
-          backgroundColor: colors.green,
-          borderRadius: 6,
-        },
-      ],
+      datasets,
     },
     options: {
       responsive: true,
@@ -584,6 +640,10 @@ function renderUpcomingTable(recs) {
 
     const stopsTag = r.is_nonstop ? "Nonstop" : "Connecting";
     const eveTag = r.is_evening ? "Evening" : "Daytime";
+    const benchHtml =
+      r.google_60d_min !== null && r.google_60d_min !== undefined
+        ? `${fmtUSD(r.google_60d_min)} / ${fmtUSD(r.google_60d_avg)}<span class="sub-meta">${r.google_typical_low ? `Typical ${fmtUSD(r.google_typical_low)}–${fmtUSD(r.google_typical_high)} (${r.google_price_level || "typical"})` : "60d Google RT low/avg"}</span>`
+        : `${fmtUSD(r.historical_min_price)} / ${fmtUSD(r.historical_avg_price)}`;
 
     tr.innerHTML = `
       <th scope="row">
@@ -592,12 +652,12 @@ function renderUpcomingTable(recs) {
       </th>
       <td><strong>${r.trip_combo}</strong></td>
       <td><span class="action-badge ${actionClass(r.action)}">${r.action}</span><span class="sub-meta">${r.confidence} conf.</span></td>
-      <td><strong>${fmtUSD(r.current_best_price)}</strong><span class="sub-meta">P${Math.round(r.price_percentile)}</span></td>
+      <td><strong>${fmtUSD(r.current_best_price)}</strong><span class="sub-meta">Round-Trip</span></td>
       <td>
         ${r.current_best_airline}
-        <span class="sub-meta">Out ${r.current_best_departure_time} &bull; Ret ${r.current_best_return_time} &bull; ${stopsTag} &bull; ${eveTag}</span>
+        <span class="sub-meta">Out ${r.current_best_departure_time} &bull; ${stopsTag} &bull; ${eveTag}</span>
       </td>
-      <td>${fmtUSD(r.historical_min_price)} / ${fmtUSD(r.historical_avg_price)}</td>
+      <td>${benchHtml}</td>
       <td>${trendHtml}</td>
       <td><strong>${Math.round(r.optimization_score)}</strong>/100</td>
       <td>${r.rationale}</td>
@@ -652,7 +712,7 @@ function renderRuns(runs) {
 }
 
 /* ---------- Event Listeners ---------- */
-[els.filterCombo, els.filterAirline, els.filterNonstop, els.filterEvening, els.filterSynthetic].forEach(
+[els.filterCombo, els.filterAirline, els.filterNonstop, els.filterEvening].forEach(
   (el) => el.addEventListener("change", () => loadAnalytics())
 );
 
@@ -671,6 +731,9 @@ els.timeViewBucket.addEventListener("click", () => {
   state.timeView = "bucket";
   els.timeViewBucket.classList.add("active");
   els.timeViewHour.classList.remove("active");
+  if (els.flightTimeSubtitle) {
+    els.flightTimeSubtitle.textContent = "Nonstop vs. connecting round-trip fares by departure window";
+  }
   if (state.analytics) renderFlightTimeChart(state.analytics, chartPalette());
 });
 
@@ -678,6 +741,9 @@ els.timeViewHour.addEventListener("click", () => {
   state.timeView = "hour";
   els.timeViewHour.classList.add("active");
   els.timeViewBucket.classList.remove("active");
+  if (els.flightTimeSubtitle) {
+    els.flightTimeSubtitle.textContent = "Nonstop vs. connecting round-trip fares by outbound departure hour (★ = evening)";
+  }
   if (state.analytics) renderFlightTimeChart(state.analytics, chartPalette());
 });
 

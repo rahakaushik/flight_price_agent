@@ -22,7 +22,7 @@
         <span class="route-pill" aria-label="Route Indianapolis to Philadelphia">IND &harr; PHL</span>
         <div>
           <h1>Airline Ticket Price Agent</h1>
-          <p class="subtitle">Thu/Fri outbound &bull; Sun/Mon return &bull; Optimizing for lowest price, nonstop, evening flights</p>
+          <p class="subtitle">Round-Trip USD &bull; Thu/Fri outbound &bull; Sun/Mon return &bull; Optimizing for lowest price, nonstop, evening flights</p>
         </div>
       </div>
 
@@ -68,7 +68,7 @@
           <span class="kpi-detail" id="kpi-best-combo-detail">Thu/Fri out &rarr; Sun/Mon back</span>
         </article>
         <article class="kpi-card kpi-card-highlight">
-          <span class="kpi-label">Top Current Nonstop Evening Deal</span>
+          <span class="kpi-label">Top Current Nonstop Evening Round-Trip</span>
           <strong class="kpi-value" id="kpi-top-deal">&mdash;</strong>
           <span class="kpi-detail" id="kpi-top-deal-detail">Waiting for offers</span>
         </article>
@@ -111,10 +111,6 @@
           <input type="checkbox" id="filter-evening" checked>
           <span>Evening only (5pm&ndash;11pm)</span>
         </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="filter-synthetic" checked>
-          <span>Include demo data</span>
-        </label>
       </div>
     </section>
 
@@ -126,8 +122,8 @@
       <article class="chart-card chart-card-wide">
         <div class="card-header">
           <div>
-            <h3>Price Variation Over Time</h3>
-            <p class="card-subtitle" id="trend-subtitle">Daily lowest &amp; average fare across observation dates</p>
+            <h3>Price Variation Over Time (Round-Trip)</h3>
+            <p class="card-subtitle" id="trend-subtitle">Real 60-day Google Flights round-trip lookback + daily filtered snapshots</p>
           </div>
           <button id="clear-trip-btn" class="btn btn-sm btn-ghost hidden" type="button">Show All Weekends</button>
         </div>
@@ -139,8 +135,8 @@
       <article class="chart-card">
         <div class="card-header">
           <div>
-            <h3>Price by Day of Booking</h3>
-            <p class="card-subtitle">Average best fare vs. all fares by weekday booked (Mon&ndash;Sun)</p>
+            <h3>Price by Day of Booking (Round-Trip)</h3>
+            <p class="card-subtitle">60-day Google Flights round-trip history &amp; daily filtered snapshots by weekday (Mon&ndash;Sun)</p>
           </div>
         </div>
         <div class="chart-canvas-wrap">
@@ -151,8 +147,8 @@
       <article class="chart-card">
         <div class="card-header">
           <div>
-            <h3>Price by Time of Flight</h3>
-            <p class="card-subtitle">Nonstop vs. connecting fares by departure window</p>
+            <h3>Price by Time of Flight (Round-Trip)</h3>
+            <p class="card-subtitle" id="flight-time-subtitle">Nonstop vs. connecting round-trip fares by departure window</p>
           </div>
           <div class="segmented" role="group" aria-label="Flight time grouping">
             <button id="time-view-bucket" class="seg-btn active" type="button">Windows</button>
@@ -168,7 +164,7 @@
         <div class="card-header">
           <div>
             <h3>Price vs. Days Before Departure</h3>
-            <p class="card-subtitle">How fares change as the travel date gets closer</p>
+            <p class="card-subtitle">Round-trip fare curve from 60-day lookback &amp; daily scans as departure nears</p>
           </div>
         </div>
         <div class="chart-canvas-wrap">
@@ -207,9 +203,9 @@
               <th scope="col">Weekend Dates</th>
               <th scope="col">Combo</th>
               <th scope="col">Action</th>
-              <th scope="col">Current Best</th>
-              <th scope="col">Airline &amp; Times</th>
-              <th scope="col">Hist. Min / Avg</th>
+              <th scope="col">Current Best (RT)</th>
+              <th scope="col">Airline &amp; Outbound</th>
+              <th scope="col">60d RT Benchmark</th>
               <th scope="col">7d Trend</th>
               <th scope="col">Score</th>
               <th scope="col">Rationale</th>

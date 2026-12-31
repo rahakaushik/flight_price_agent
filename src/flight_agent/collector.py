@@ -74,13 +74,17 @@ def run_daily_collection(
     run_id = db.start_run(provider_used=chain[0].name, started_at=now)
 
     total_saved = 0
+    history_saved = 0
     providers_used: set[str] = set()
     errors: list[str] = []
 
     for pair in pairs:
         pair_offers: list[FlightOffer] = []
+        used_provider = None
         for provider in chain:
             try:
+                provider.last_price_history = []
+                provider.last_price_insight = None
                 fetched = provider.search_round_trip(
                     pair,
                     now,
@@ -89,6 +93,7 @@ def run_daily_collection(
                 )
                 if fetched:
                     pair_offers = fetched
+                    used_provider = provider
                     providers_used.add(provider.name)
                     break
             except Exception as exc:
@@ -100,6 +105,11 @@ def run_daily_collection(
         if pair_offers:
             score_offers(pair_offers)
             total_saved += db.save_offers(pair_offers, run_id=run_id)
+        if used_provider is not None:
+            if used_provider.last_price_history:
+                history_saved += db.save_price_history(used_provider.last_price_history, run_id=run_id)
+            if used_provider.last_price_insight is not None:
+                db.save_price_insight(used_provider.last_price_insight, run_id=run_id)
 
     finished_at = datetime.now(timezone.utc)
     used_label = ",".join(sorted(providers_used)) if providers_used else chain[0].name
@@ -111,6 +121,8 @@ def run_daily_collection(
         status = "failed"
 
     notes = f"Saved {total_saved} offers across {len(pairs)} date pairs."
+    if history_saved:
+        notes += f" Captured {history_saved} Google 60d history points."
     if errors:
         notes += f" Fallbacks/errors: {len(errors)} (first: {errors[0][:140]})"
 
@@ -125,7 +137,8 @@ def run_daily_collection(
     )
 
     # Export summary JSON snapshot for GitHub Actions & quick inspection
-    summary = build_dashboard_analytics(db, today=now.date())
+    include_syn = used_label == "demo"
+    summary = build_dashboard_analytics(db, include_synthetic=include_syn, today=now.date())
     db.export_summary_json(cfg.resolved_summary_json_path, summary)
 
     return {
@@ -134,6 +147,7 @@ def run_daily_collection(
         "provider_used": used_label,
         "pairs_queried": len(pairs),
         "offers_saved": total_saved,
+        "history_points_saved": history_saved,
         "notes": notes,
     }
 
@@ -198,7 +212,7 @@ def seed_demo_history(
         notes=f"Seeded {days_back + 1} daily snapshots ({total_saved} synthetic offers).",
     )
 
-    summary = build_dashboard_analytics(db, today=anchor_end)
+    summary = build_dashboard_analytics(db, include_synthetic=True, today=anchor_end)
     db.export_summary_json(cfg.resolved_summary_json_path, summary)
 
     return {

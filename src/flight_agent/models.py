@@ -113,6 +113,40 @@ class CollectionRun(BaseModel):
     notes: str = ""
 
 
+class PriceHistoryPoint(BaseModel):
+    """Historical round-trip lowest price observation from provider lookback (e.g., Google Flights 60d history)."""
+
+    origin: str
+    destination: str
+    outbound_date: date
+    return_date: date
+    trip_combo: str
+    history_date: date
+    booking_day_of_week: int = Field(ge=0, le=6)
+    booking_day_name: str
+    days_before_departure: int
+    lowest_price_usd: float = Field(gt=0)
+    provider: str = "serpapi"
+    collected_at: datetime
+
+
+class TripPriceInsight(BaseModel):
+    """Provider-supplied route pricing summary (typical range, price level, lowest fare)."""
+
+    origin: str
+    destination: str
+    outbound_date: date
+    return_date: date
+    trip_combo: str
+    observed_date: date
+    lowest_price_usd: float = Field(gt=0)
+    price_level: str = ""
+    typical_low_usd: float | None = None
+    typical_high_usd: float | None = None
+    provider: str = "serpapi"
+    collected_at: datetime
+
+
 class WeekendRecommendation(BaseModel):
     """Actionable booking advice for a specific upcoming weekend trip."""
 
@@ -129,6 +163,11 @@ class WeekendRecommendation(BaseModel):
     historical_min_price: float
     historical_avg_price: float
     historical_max_price: float
+    google_typical_low: float | None = None
+    google_typical_high: float | None = None
+    google_price_level: str = ""
+    google_60d_min: float | None = None
+    google_60d_avg: float | None = None
     price_percentile: float  # 0 = cheapest ever seen, 100 = most expensive
     trend_7d_delta: float  # positive = rising, negative = dropping
     action: Literal["BOOK NOW", "GOOD DEAL", "WATCH", "WAIT"]

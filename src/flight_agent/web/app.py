@@ -75,7 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         airline: str = Query(default="ALL"),
         nonstop_only: bool = Query(default=True),
         evening_only: bool = Query(default=True),
-        include_synthetic: bool = Query(default=True),
+        include_synthetic: bool = Query(default=False),
         selected_trip: str | None = Query(default=None),
     ) -> dict[str, Any]:
         db = _db()
@@ -95,7 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         airline: str = Query(default="ALL"),
         nonstop_only: bool = Query(default=False),
         evening_only: bool = Query(default=False),
-        include_synthetic: bool = Query(default=True),
+        include_synthetic: bool = Query(default=False),
         outbound_date: str | None = Query(default=None),
         return_date: str | None = Query(default=None),
         limit: int = Query(default=200, ge=1, le=2000),

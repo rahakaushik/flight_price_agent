@@ -40,8 +40,13 @@ def build_provider_chain(
         if provider.is_available():
             chain.append(provider)
 
-    if settings.allow_demo_fallback or not chain:
+    if settings.allow_demo_fallback:
         chain.append(registry["demo"])
+
+    if not chain:
+        raise RuntimeError(
+            "No live flight provider is configured. Set SERPAPI_API_KEY in .env or GitHub Secrets."
+        )
 
     return chain
 

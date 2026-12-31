@@ -9,7 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
-from flight_agent.models import CollectionRun, FlightOffer
+from flight_agent.models import CollectionRun, FlightOffer, PriceHistoryPoint, TripPriceInsight
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS collection_runs (
@@ -80,6 +80,45 @@ CREATE INDEX IF NOT EXISTS idx_offers_criteria
 
 CREATE INDEX IF NOT EXISTS idx_offers_booking_date
     ON flight_offers(booking_date, provider, is_synthetic);
+
+CREATE TABLE IF NOT EXISTS price_history_points (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER REFERENCES collection_runs(id),
+    origin TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    outbound_date TEXT NOT NULL,
+    return_date TEXT NOT NULL,
+    trip_combo TEXT NOT NULL,
+    history_date TEXT NOT NULL,
+    booking_day_of_week INTEGER NOT NULL,
+    booking_day_name TEXT NOT NULL,
+    days_before_departure INTEGER NOT NULL,
+    lowest_price_usd REAL NOT NULL,
+    provider TEXT NOT NULL DEFAULT 'serpapi',
+    collected_at TEXT NOT NULL,
+    UNIQUE(origin, destination, outbound_date, return_date, history_date, provider)
+);
+
+CREATE INDEX IF NOT EXISTS idx_history_trip_date
+    ON price_history_points(outbound_date, return_date, history_date);
+
+CREATE TABLE IF NOT EXISTS trip_price_insights (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id INTEGER REFERENCES collection_runs(id),
+    origin TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    outbound_date TEXT NOT NULL,
+    return_date TEXT NOT NULL,
+    trip_combo TEXT NOT NULL,
+    observed_date TEXT NOT NULL,
+    lowest_price_usd REAL NOT NULL,
+    price_level TEXT NOT NULL DEFAULT '',
+    typical_low_usd REAL,
+    typical_high_usd REAL,
+    provider TEXT NOT NULL DEFAULT 'serpapi',
+    collected_at TEXT NOT NULL,
+    UNIQUE(origin, destination, outbound_date, return_date, observed_date, provider)
+);
 """
 
 
@@ -228,7 +267,122 @@ class FlightDatabase:
     def clear_synthetic_offers(self) -> int:
         with self.connect() as conn:
             cur = conn.execute("DELETE FROM flight_offers WHERE is_synthetic = 1")
+            conn.execute("DELETE FROM collection_runs WHERE provider_used = 'demo'")
             return cur.rowcount
+
+    def save_price_history(
+        self,
+        points: list[PriceHistoryPoint],
+        run_id: int | None = None,
+    ) -> int:
+        if not points:
+            return 0
+        rows = [
+            (
+                run_id,
+                p.origin,
+                p.destination,
+                p.outbound_date.isoformat(),
+                p.return_date.isoformat(),
+                p.trip_combo,
+                p.history_date.isoformat(),
+                p.booking_day_of_week,
+                p.booking_day_name,
+                p.days_before_departure,
+                p.lowest_price_usd,
+                p.provider,
+                p.collected_at.isoformat(),
+            )
+            for p in points
+        ]
+        with self.connect() as conn:
+            conn.executemany(
+                """
+                INSERT OR REPLACE INTO price_history_points (
+                    run_id, origin, destination, outbound_date, return_date, trip_combo,
+                    history_date, booking_day_of_week, booking_day_name,
+                    days_before_departure, lowest_price_usd, provider, collected_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def save_price_insight(
+        self,
+        insight: TripPriceInsight | None,
+        run_id: int | None = None,
+    ) -> int:
+        if insight is None:
+            return 0
+        with self.connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO trip_price_insights (
+                    run_id, origin, destination, outbound_date, return_date, trip_combo,
+                    observed_date, lowest_price_usd, price_level,
+                    typical_low_usd, typical_high_usd, provider, collected_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    insight.origin,
+                    insight.destination,
+                    insight.outbound_date.isoformat(),
+                    insight.return_date.isoformat(),
+                    insight.trip_combo,
+                    insight.observed_date.isoformat(),
+                    insight.lowest_price_usd,
+                    insight.price_level,
+                    insight.typical_low_usd,
+                    insight.typical_high_usd,
+                    insight.provider,
+                    insight.collected_at.isoformat(),
+                ),
+            )
+        return 1
+
+    def fetch_price_history(
+        self,
+        *,
+        trip_combo: str | None = None,
+        outbound_date: str | None = None,
+        return_date: str | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = ["1=1"]
+        params: list[Any] = []
+        if trip_combo and trip_combo != "ALL":
+            clauses.append("trip_combo = ?")
+            params.append(trip_combo)
+        if outbound_date:
+            clauses.append("outbound_date = ?")
+            params.append(outbound_date)
+        if return_date:
+            clauses.append("return_date = ?")
+            params.append(return_date)
+        sql = f"""
+            SELECT *
+            FROM price_history_points
+            WHERE {' AND '.join(clauses)}
+            ORDER BY history_date ASC, outbound_date ASC
+        """
+        with self.connect() as conn:
+            return [dict(row) for row in conn.execute(sql, params).fetchall()]
+
+    def fetch_latest_price_insights(self) -> dict[tuple[str, str], dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT *
+                FROM trip_price_insights
+                ORDER BY observed_date ASC, id ASC
+                """
+            ).fetchall()
+        latest: dict[tuple[str, str], dict[str, Any]] = {}
+        for row in rows:
+            d = dict(row)
+            latest[(d["outbound_date"], d["return_date"])] = d
+        return latest
 
     def fetch_offers(
         self,
@@ -310,12 +464,29 @@ class FlightDatabase:
                 FROM flight_offers
                 """
             ).fetchone()
+            history_summary = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS history_points,
+                    COUNT(DISTINCT history_date) AS history_days,
+                    MIN(history_date) AS first_history_date,
+                    MAX(history_date) AS last_history_date
+                FROM price_history_points
+                """
+            ).fetchone()
             airlines = [
                 r["airline"]
                 for r in conn.execute(
-                    "SELECT DISTINCT airline FROM flight_offers ORDER BY airline ASC"
+                    "SELECT DISTINCT airline FROM flight_offers WHERE is_synthetic = 0 ORDER BY airline ASC"
                 ).fetchall()
             ]
+            if not airlines:
+                airlines = [
+                    r["airline"]
+                    for r in conn.execute(
+                        "SELECT DISTINCT airline FROM flight_offers ORDER BY airline ASC"
+                    ).fetchall()
+                ]
             upcoming_trips = [
                 dict(r)
                 for r in conn.execute(
@@ -335,6 +506,10 @@ class FlightDatabase:
             "last_booking_date": summary["last_booking_date"],
             "live_offers": int(summary["live_offers"] or 0),
             "synthetic_offers": int(summary["synthetic_offers"] or 0),
+            "history_points": int(history_summary["history_points"] or 0),
+            "history_days": int(history_summary["history_days"] or 0),
+            "first_history_date": history_summary["first_history_date"],
+            "last_history_date": history_summary["last_history_date"],
             "airlines": airlines,
             "upcoming_trips": upcoming_trips,
         }

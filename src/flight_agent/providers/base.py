@@ -10,7 +10,9 @@ from urllib.parse import quote_plus
 from flight_agent.models import (
     WEEKDAY_FULL,
     FlightOffer,
+    PriceHistoryPoint,
     TripPair,
+    TripPriceInsight,
     classify_time_bucket,
     is_evening_hour,
 )
@@ -136,6 +138,8 @@ class FlightProvider(ABC):
     """Abstract base class for pluggable flight search data sources."""
 
     name: str = "base"
+    last_price_history: list[PriceHistoryPoint] = []
+    last_price_insight: TripPriceInsight | None = None
 
     @abstractmethod
     def is_available(self) -> bool:

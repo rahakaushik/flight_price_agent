@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 import httpx
 
 from flight_agent.config import Settings
-from flight_agent.models import FlightOffer, TripPair
+from flight_agent.models import WEEKDAY_FULL, FlightOffer, PriceHistoryPoint, TripPair, TripPriceInsight
 from flight_agent.providers.base import FlightProvider, build_flight_offer, build_google_flights_url
 
 logger = logging.getLogger(__name__)
@@ -67,6 +67,61 @@ class SerpApiFlightsProvider(FlightProvider):
 
         raw_groups = list(payload.get("best_flights") or []) + list(payload.get("other_flights") or [])
         search_url = payload.get("search_metadata", {}).get("google_flights_url") or build_google_flights_url(trip)
+
+        # Extract Google Flights ~60-day round-trip price history & insights (included at zero extra cost)
+        self.last_price_history = []
+        self.last_price_insight = None
+        insights = payload.get("price_insights") or {}
+        if isinstance(insights, dict):
+            lowest_val = insights.get("lowest_price")
+            typical_range = insights.get("typical_price_range") or []
+            typical_low = float(typical_range[0]) if len(typical_range) >= 1 else None
+            typical_high = float(typical_range[1]) if len(typical_range) >= 2 else None
+            if lowest_val:
+                self.last_price_insight = TripPriceInsight(
+                    origin=trip.origin,
+                    destination=trip.destination,
+                    outbound_date=trip.outbound_date,
+                    return_date=trip.return_date,
+                    trip_combo=trip.trip_combo,
+                    observed_date=collected_at.date(),
+                    lowest_price_usd=round(float(lowest_val), 2),
+                    price_level=str(insights.get("price_level") or ""),
+                    typical_low_usd=round(typical_low, 2) if typical_low is not None else None,
+                    typical_high_usd=round(typical_high, 2) if typical_high is not None else None,
+                    provider=self.name,
+                    collected_at=collected_at,
+                )
+
+            raw_history = insights.get("price_history") or []
+            for entry in raw_history:
+                if not isinstance(entry, (list, tuple)) or len(entry) < 2:
+                    continue
+                try:
+                    ts = int(entry[0])
+                    hist_price = float(entry[1])
+                    if hist_price <= 0:
+                        continue
+                    hist_date = datetime.fromtimestamp(ts, tz=timezone.utc).date()
+                except (ValueError, TypeError, OSError):
+                    continue
+                dow = hist_date.weekday()
+                self.last_price_history.append(
+                    PriceHistoryPoint(
+                        origin=trip.origin,
+                        destination=trip.destination,
+                        outbound_date=trip.outbound_date,
+                        return_date=trip.return_date,
+                        trip_combo=trip.trip_combo,
+                        history_date=hist_date,
+                        booking_day_of_week=dow,
+                        booking_day_name=WEEKDAY_FULL[dow],
+                        days_before_departure=(trip.outbound_date - hist_date).days,
+                        lowest_price_usd=round(hist_price, 2),
+                        provider=self.name,
+                        collected_at=collected_at,
+                    )
+                )
 
         offers: list[FlightOffer] = []
         for item in raw_groups:

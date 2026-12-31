@@ -13,7 +13,7 @@ on:
       weeks_ahead:
         description: "Number of upcoming weekends to scan"
         required: false
-        default: "8"
+        default: "2"
 
 permissions:
   contents: write
@@ -47,8 +47,8 @@ jobs:
       - name: Run daily flight price collection
         env:
           FLIGHT_PROVIDER: ${{ github.event.inputs.provider || vars.FLIGHT_PROVIDER || 'auto' }}
-          ALLOW_DEMO_FALLBACK: ${{ vars.ALLOW_DEMO_FALLBACK || 'true' }}
-          WEEKS_AHEAD: ${{ github.event.inputs.weeks_ahead || vars.WEEKS_AHEAD || '8' }}
+          ALLOW_DEMO_FALLBACK: ${{ vars.ALLOW_DEMO_FALLBACK || 'false' }}
+          WEEKS_AHEAD: ${{ github.event.inputs.weeks_ahead || vars.WEEKS_AHEAD || '2' }}
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           AMADEUS_CLIENT_ID: ${{ secrets.AMADEUS_CLIENT_ID }}
           AMADEUS_CLIENT_SECRET: ${{ secrets.AMADEUS_CLIENT_SECRET }}

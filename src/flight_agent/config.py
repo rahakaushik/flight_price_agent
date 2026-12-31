@@ -20,9 +20,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Provider chain: auto tries serpapi -> amadeus -> fast_flights -> demo (if allowed)
+    # Provider chain: auto tries serpapi -> amadeus -> fast_flights (demo only when explicitly enabled)
     flight_provider: Literal["auto", "serpapi", "amadeus", "fast_flights", "demo"] = "auto"
-    allow_demo_fallback: bool = True
+    allow_demo_fallback: bool = False
 
     # Route and schedule constraints
     origin_airport: str = "IND"
